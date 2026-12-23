@@ -90,6 +90,7 @@ Python 3.10+ gerekir (Flet 1.0 şartı).
 ```bash
 python selftest.py          # cekirdek dogrulama (tek makine, localhost)
 python integration_test.py  # 4 makineli tam akis dogrulamasi
+python test_scoring_integrity.py  # haksiz/kayip puan kurallari
 python diagnose.py          # "neden BEKLIYOR?" teshisi
 python run_gui.py           # Flet paneli
 python run_headless.py      # arayuzsuz
@@ -121,6 +122,7 @@ Komutları **proje kökünden** çalıştır (`core` paketi `sys.path`'te buluns
   "listen_port": 9000,           // beacon dinleyici portu
   "tick_seconds": 3,             // ölçüm aralığı
   "session_timeout": 20,         // bu kadar ses gelmezse oturum ölü
+  "confirm_seconds": 30,         // puan için kesintisiz kapalı görülme süresi
   "events_path": "events.jsonl",
   "targets": [
     {
@@ -128,11 +130,19 @@ Komutları **proje kökünden** çalıştır (`core` paketi `sys.path`'te buluns
       "user_id": "baris",
       "host": "192.168.1.50",
       "vuln_port": 8081,         // KALICI puan: bu kapanınca
-      "decoy_port": 4444         // GEÇİCİ puan: bu kapanınca
+      "decoy_port": 4444,        // GEÇİCİ puan: bu kapanınca
+      "liveness_port": 22        // "makine ayakta mı"; kontrolcüye açık kalmalı
     }
   ]
 }
 ```
+
+**Makineyi kapatmak puan kazandırmaz.** Hiçbir port cevap vermezse durum dondurulur ve
+`host_unreachable` yazılır. Kontrolcüyü firewall ile tamamen engelleyen takım da böyle görünür;
+White Team incelemelidir.
+
+**Yeniden başlatma güvenlidir:** durum `events_path` akışından geri yüklenir. Bu yüzden her
+yeni tatbikatta yeni bir `events_path` ve köprüde yeni bir `exercise_id` verin.
 
 10 makine için `targets` listesine 10 satır ekle — motor otomatik olarak her
 makine için iki vektör (port + beacon) oluşturur.
@@ -155,6 +165,7 @@ Scorer bu dosyayı tail'ler ve puana çevirir. Sözleşme:
 | `remediated` | Savunan zafiyeti kapattı | **KALICI** |
 | `regression` | Düzeltme geri alındı | negatif/reset |
 | `probe_error` | Ölçüm yapılamadı (ağ hatası) | — (yok say) |
+| `host_unreachable` / `host_reachable` | Makine cevap vermiyor / geri geldi | — (puan dondurulur) |
 
 - `event_id` benzersizdir → scorer **at-least-once** varsayıp bununla dedupe etsin.
 - `ts` epoch saniyedir (UTC, sıralanabilir). Biçimlendirmeyi gösterim anında yap.

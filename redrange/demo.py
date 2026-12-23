@@ -43,6 +43,7 @@ def write_config() -> None:
         "listen_port": LISTEN_PORT,
         "tick_seconds": 2,
         "session_timeout": 15,
+        "confirm_seconds": 0,   # demoda bekletme
         "events_path": "events_demo.jsonl",
         "targets": [
             {"machine_id": mid, "user_id": f"ogrenci-{i}", "host": "127.0.0.1",
@@ -50,6 +51,8 @@ def write_config() -> None:
             for i, (mid, d, v) in enumerate(MACHINES, 1)
         ],
     }
+    # Onceki demonun durumu geri yuklenmesin.
+    (HERE / cfg["events_path"]).unlink(missing_ok=True)
     CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
     print(f"[demo] {CONFIG.name} yazildi")
 

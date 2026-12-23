@@ -37,6 +37,8 @@ EVENT_COLORS = {
     "remediated": ft.Colors.GREEN_300,
     "regression": ft.Colors.PURPLE_200,
     "probe_error": ft.Colors.GREY_500,
+    "host_unreachable": ft.Colors.AMBER_400,
+    "host_reachable": ft.Colors.GREY_300,
 }
 
 EVENT_LABEL = {
@@ -45,6 +47,8 @@ EVENT_LABEL = {
     "remediated": "zafiyet kapatildi   [+KALICI]",
     "regression": "duzeltme geri alindi",
     "probe_error": "olcum hatasi",
+    "host_unreachable": "MAKINE CEVAP VERMIYOR  (puan donduruldu)",
+    "host_reachable": "makine geri geldi",
 }
 
 MAX_LOG_LINES = 300
@@ -237,7 +241,8 @@ def build_app(ctx: AppContext):
                             ft.DataCell(ft.Text(r["vector_type"], size=12)),
                             ft.DataCell(ft.Text(detect, size=11,
                                                 color=ft.Colors.GREY_500)),
-                            ft.DataCell(ft.Text(STATE_LABEL.get(r["state"], r["state"]),
+                            ft.DataCell(ft.Text(STATE_LABEL.get(r["state"], r["state"])
+                                                + ("" if r["reachable"] else " (CEVAP YOK)"),
                                                 size=12, color=color,
                                                 weight=ft.FontWeight.BOLD)),
                             ft.DataCell(ft.Text(f"{r['since']}s", size=12,

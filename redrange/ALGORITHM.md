@@ -176,6 +176,10 @@ tick_vector(vector, target, rt):
         döndür boş
 ```
 
+> **Yokluk kuralı:** `UP→DOWN` ve `DOWN→REMEDIATED` yalnızca makine cevap verirken ve yokluk
+> `confirm_seconds` boyunca kesintisiz sürerse gerçekleşir. Hiçbir port (`liveness_port`,
+> decoy, zafiyet) cevap vermezse durum dondurulur ve `HOST_UNREACHABLE` yazılır.
+
 ### Durum geçiş tablosu
 
 | Durum | Sorulan | Sonuç | Yeni durum | Olay |
@@ -301,7 +305,7 @@ t=40s   savunan servisi yanlışlıkla geri açarsa
 
 | Durum | Davranış |
 |---|---|
-| Hedef makine tamamen kapalı | Her iki prob `False` → `PENDING`'de kalır (çökmez) |
+| Hedef makine tamamen kapalı | Durum neyse orada dondurulur, `HOST_UNREACHABLE` olayı; puan yok |
 | Ağ hatası / DNS hatası | `try/except` → `PROBE_ERROR` olayı, döngü devam eder |
 | `machine_id` uyuşmazlığı | Beacon registry'ye *farklı* anahtarla girer → `is_alive()` False → beacon `PENDING`'de kalır. GUI'de "CONFIG'DE YOK" olarak kırmızı görünür |
 | Kimliksiz ham bağlantı (`nc <ip> 9000`) | `unknown@ip:port` olarak kaydedilir, GUI'de `[KIMLIKSIZ]` |
