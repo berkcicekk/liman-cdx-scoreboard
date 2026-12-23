@@ -143,11 +143,11 @@ def main() -> int:
             print(f"  [{flag}] {label}: beklenen={exp} gelen={got}")
 
         print("Kopru entegrasyon testi")
-        # foothold_down(+5) + remediated(+25) + regression(-25) + dup foothold_down(+5, tek)
-        check("ilk kosu 4 yeni inject", written1, 4)
+        # foothold_down(+5, vektor basina tek) + remediated(+25) + regression(-25)
+        check("ilk kosu 3 yeni inject (gecici puan vektor basina tek)", written1, 3)
         check("ikinci kosu 0 yeni (idempotent)", written2, 0)
-        check("toplam satir 4", total, 4)
-        check("task toplami +35", float(by_kind.get("task", 0)), 35.0)
+        check("toplam satir 3", total, 3)
+        check("task toplami +30", float(by_kind.get("task", 0)), 30.0)
         check("penalty toplami -25", float(by_kind.get("penalty", 0)), -25.0)
 
     finally:

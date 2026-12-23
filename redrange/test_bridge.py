@@ -22,6 +22,7 @@ from bridge_cenk import (
     BadEventId,
     BridgeMap,
     Inject,
+    RecordRejected,
     UnmappedMachine,
     event_to_inject,
     process_rows,
@@ -143,7 +144,7 @@ def main() -> int:
 
         def insert(self, inj):
             if inj.request_id in self.raise_on:
-                raise RuntimeError("sahte DB hatasi")
+                raise RecordRejected("sahte kisit ihlali")
             if inj.request_id in self.dup:
                 return False  # zaten vardi
             self.written.append(inj)

@@ -2,6 +2,7 @@
   "_NOT": "Red Range kimliklerini Cenk kimliklerine baglar. Takimlar once Cenk'te ls_teams'de olusturulmali; id'leri buraya yazin. DB parolasini bu dosyaya KOYMAYIN; password_env kullanin.",
 
   "server_id": "SET_ME-liman-sunucu-uuid",
+  "exercise_id": "tatbikat-1",
   "actor_uuid": "SET_ME-kopruye-ayrilmis-sabit-uuid",
 
   "teams": {

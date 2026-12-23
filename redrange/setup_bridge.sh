@@ -7,6 +7,7 @@
 #   ./setup_bridge.sh                      # kurulum + onkontrol + baslat
 #   ./setup_bridge.sh --check              # sadece dogrula, baslatma
 #   ./setup_bridge.sh --once               # bir tur isle ve cik
+#   ./setup_bridge.sh --replay-failed      # reddedilen kayitlari yeniden isle
 #   ./setup_bridge.sh --map bridge_map.demo.json --config config_demo.json
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -24,6 +25,7 @@ while [[ $# -gt 0 ]]; do
         --config)  CONFIG="$2"; shift 2 ;;
         --check)   RUN=0; shift ;;
         --once)    EXTRA+=(--once); shift ;;
+        --replay-failed) EXTRA+=(--replay-failed); shift ;;
         --poll)    EXTRA+=(--poll "$2"); shift 2 ;;
         -h|--help) grep '^#' "$0" | grep -v '^#!' | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "Bilinmeyen secenek: $1" >&2; exit 1 ;;

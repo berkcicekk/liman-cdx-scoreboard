@@ -13,8 +13,9 @@ Tasarim:
     `ON CONFLICT (server_id,request_id) DO NOTHING` ile; ayni event iki kez
     gelse Cenk ikinciyi sessizce yutar. Red Range'in at-least-once sozlesmesi
     Cenk'in dedupe sozlesmesiyle birebir ortusur.
-  * Bir makine haritada yoksa veya event_id bozuksa: uyar, atla, DEVAM ET.
-    Bir kaydin hatasi akisi durdurmaz (motorun "job izolasyonu" ilkesi).
+  * Kaydin KENDISI bozuksa (haritada yok, bozuk event_id, DB kisiti reddetti):
+    *.bridge_failed dosyasina yaz, DEVAM ET. Duzeltince --replay-failed ile isle.
+  * DB'ye ulasilamiyorsa: DUR, offset'i ilerletme, ayni olayi tekrar dene.
 
 Calistir:
     python bridge_cenk.py --map bridge_map.json
@@ -33,7 +34,7 @@ from pathlib import Path
 from typing import Optional
 
 from core.config import load_config
-from core.events import tail_events
+from core.events import read_from
 
 # --- esleme sozlesmesi -------------------------------------------------------
 
@@ -53,6 +54,10 @@ LABEL = {
 
 class UnmappedMachine(Exception):
     """Event'teki machine_id bridge_map.teams icinde yok."""
+
+
+class RecordRejected(Exception):
+    """Veritabani bu kaydi reddetti; tekrar denemek sonucu degistirmez."""
 
 
 class BadEventId(Exception):
@@ -79,6 +84,7 @@ class BridgeMap:
     teams: dict[str, int]
     points: dict[str, float]
     db: dict
+    exercise_id: str = ""   # ayni server_id ile yeni tatbikatta degistirin
 
     @classmethod
     def load(cls, path: str) -> "BridgeMap":
@@ -93,6 +99,7 @@ class BridgeMap:
             teams={str(k): int(v) for k, v in raw["teams"].items()},
             points={str(k): float(v) for k, v in raw["points"].items()},
             db=raw.get("database", {}),
+            exercise_id=str(raw.get("exercise_id", "")),
         )
 
 
@@ -134,6 +141,14 @@ def event_to_inject(ev: dict, m: BridgeMap) -> Optional[Inject]:
         request_id = str(uuid.UUID(hex=str(event_id)))
     except (ValueError, AttributeError, TypeError):
         raise BadEventId(event_id)
+
+    # Gecici puan vektor basina BIR KEZ. Sabit request_id sayesinde servisi
+    # ac-kapa yapmak yeni puan uretmez; tekrari Cenk'in UNIQUE kisiti yutar.
+    if event_type == "foothold_down" and ev.get("vector_id"):
+        request_id = str(uuid.uuid5(
+            uuid.NAMESPACE_OID,
+            json.dumps([m.server_id, m.exercise_id, machine_id,
+                        str(ev["vector_id"]), event_type])))
 
     return Inject(
         server_id=m.server_id,
@@ -205,13 +220,16 @@ class CenkWriter:
         """Doner: True = yeni yazildi, False = zaten vardi (dedupe).
 
         Baglanti koptuysa bir kez yeniden baglanip tekrar dener. Veri hatasi
-        (FK, kisit vb.) oldugu gibi yukari firlar; cagiran yeri izole eder.
+        (FK, kisit vb.) RecordRejected olur; diger hatalar oldugu gibi firlar.
         """
         try:
-            return self._do_insert(inj)
-        except self._psycopg.OperationalError:
-            self._reconnect()
-            return self._do_insert(inj)
+            try:
+                return self._do_insert(inj)
+            except self._psycopg.OperationalError:
+                self._reconnect()
+                return self._do_insert(inj)
+        except (self._psycopg.IntegrityError, self._psycopg.DataError) as e:
+            raise RecordRejected(f"{type(e).__name__}: {e}") from e
 
     def close(self) -> None:
         try:
@@ -230,35 +248,37 @@ def _read_offset(path: str) -> int:
 
 
 def _write_offset(path: str, offset: int) -> None:
-    Path(path).write_text(str(offset))
+    _write_atomic(path, str(offset))
+
+
+def _write_atomic(path: str, text: str) -> None:
+    tmp = Path(path + ".tmp")        # yazarken cokerse eski dosya saglam kalir
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 # --- ceviri + yazma dongusu --------------------------------------------------
 
-def process_rows(rows: list[dict], m: BridgeMap, writer) -> int:
+def process_rows(rows: list[dict], m: BridgeMap, writer, on_reject=None) -> int:
     """Bir grup event'i isle; yazilan YENI inject sayisini dondur.
 
-    Her event kendi izolasyonundadir: haritada olmayan makine, bozuk event_id
-    veya tek bir DB yazim hatasi akisi DURDURMAZ (motorun job-izolasyonu ilkesi).
+    Bozuk kayit on_reject(event, sebep) ile bildirilir ve akis surer. Gecici
+    hatalar (DB'ye ulasilamiyor, yetki yok) YUKARI FIRLAR: yutulursa puan kaybolur.
     `writer` yalnizca .insert(inj)->bool uygular; testte sahte writer verilebilir.
     """
     written = 0
     for ev in rows:
         try:
             inj = event_to_inject(ev, m)
-        except UnmappedMachine as e:
-            print(f"[atla] haritada yok: machine_id={e} event={ev.get('event_type')}")
-            continue
-        except BadEventId as e:
-            print(f"[atla] bozuk event_id={e!r}")
-            continue
-        if inj is None:
-            continue
-        try:
+            if inj is None:
+                continue
             inserted = writer.insert(inj)
-        except Exception as e:  # noqa: BLE001 - tek kaydin hatasi akisi durdurmaz
-            print(f"[hata] yazilamadi team={inj.team_id} req={inj.request_id}: "
-                  f"{type(e).__name__}: {e}")
+        except (UnmappedMachine, BadEventId, RecordRejected) as e:
+            reason = f"{type(e).__name__}: {e}"
+            print(f"[red]  machine={ev.get('machine_id')} "
+                  f"event={ev.get('event_type')} | {reason}")
+            if on_reject is not None:
+                on_reject(ev, reason)
             continue
         if inserted:
             written += 1
@@ -269,10 +289,55 @@ def process_rows(rows: list[dict], m: BridgeMap, writer) -> int:
     return written
 
 
+def drain(events_path: str, offset: int, m: BridgeMap, writer,
+          on_reject=None) -> tuple[int, int, Optional[Exception]]:
+    """Akista bekleyenleri isle. Doner: (yazilan, yeni offset, gecici hata).
+
+    Offset yalnizca islenmis olayin sonuna ilerler; hata olursa ayni olay
+    sonraki turda yeniden denenir.
+    """
+    written = 0
+    rows, end = read_from(events_path, offset)
+    if end < offset:                 # akis sifirlanmis
+        offset = 0
+    for ev, row_end in rows:
+        try:
+            written += process_rows([ev], m, writer, on_reject)
+        except Exception as e:  # noqa: BLE001 - gecici; olay kaybedilmez
+            return written, offset, e
+        offset = row_end
+    return written, end, None
+
+
+# --- reddedilen kayitlar -----------------------------------------------------
+
+def _append_failed(path: str, ev: dict, reason: str) -> None:
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"reason": reason, "event": ev}, ensure_ascii=False) + "\n")
+
+
+def replay_failed(path: str, m: BridgeMap, writer) -> tuple[int, int]:
+    """Reddedilenleri yeniden dene. Doner: (yazilan, hala reddedilen).
+
+    Gecici hatada istisna firlar ve dosya degismez; idempotent oldugu icin
+    komut guvenle tekrarlanabilir.
+    """
+    if not os.path.exists(path):
+        return 0, 0
+    with open(path, encoding="utf-8") as f:
+        events = [json.loads(line)["event"] for line in f if line.strip()]
+    still: list[str] = []
+    written = process_rows(events, m, writer, lambda ev, reason: still.append(
+        json.dumps({"reason": reason, "event": ev}, ensure_ascii=False) + "\n"))
+    _write_atomic(path, "".join(still))
+    return written, len(still)
+
+
 # --- ana dongu ---------------------------------------------------------------
 
 def run(config_path: str, map_path: str, once: bool = False,
-        poll_seconds: Optional[float] = None, offset_path: Optional[str] = None) -> int:
+        poll_seconds: Optional[float] = None, offset_path: Optional[str] = None,
+        replay: bool = False) -> int:
     cfg = load_config(config_path)
     events_path = cfg["events_path"]
     if poll_seconds is None:
@@ -281,15 +346,29 @@ def run(config_path: str, map_path: str, once: bool = False,
     m = BridgeMap.load(map_path)
     offset_path = offset_path or (events_path + ".bridge_offset")
     offset = _read_offset(offset_path)
+    failed_path = events_path + ".bridge_failed"
 
     writer = CenkWriter(m)
     print(f"[kopru] events={events_path} offset={offset} takim_sayisi={len(m.teams)}")
     written = 0
     try:
+        if replay:
+            written, left = replay_failed(failed_path, m, writer)
+            print(f"[kopru] yeniden islendi: yazilan={written} hala_reddedilen={left}")
+            return written
         while True:
-            rows, offset = tail_events(events_path, offset)
-            written += process_rows(rows, m, writer)
-            _write_offset(offset_path, offset)
+            n, new_offset, error = drain(
+                events_path, offset, m, writer,
+                lambda ev, reason: _append_failed(failed_path, ev, reason))
+            written += n
+            if new_offset != offset:
+                offset = new_offset
+                _write_offset(offset_path, offset)
+            if error is not None:
+                print(f"[bekle] yazilamadi, olay korunuyor ve tekrar denenecek: "
+                      f"{type(error).__name__}: {error}", file=sys.stderr, flush=True)
+                if once:
+                    raise error
             if once:
                 break
             time.sleep(poll_seconds)
@@ -307,9 +386,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--once", action="store_true", help="bir tur isle ve cik")
     ap.add_argument("--poll", type=float, default=None, help="tail bekleme saniyesi")
     ap.add_argument("--offset-file", default=None, help="offset dosyasi yolu")
+    ap.add_argument("--replay-failed", action="store_true",
+                    help="reddedilen kayitlari yeniden isle ve cik (once kopruyu durdurun)")
     args = ap.parse_args(argv)
     run(args.config, args.map, once=args.once,
-        poll_seconds=args.poll, offset_path=args.offset_file)
+        poll_seconds=args.poll, offset_path=args.offset_file,
+        replay=args.replay_failed)
     return 0
 
 
