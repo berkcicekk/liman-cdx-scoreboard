@@ -13,6 +13,7 @@ return [
         '11111111-1111-4111-8111-111111111111'=>[
             'patched-fixture'=>['check_type'=>'SSH_AUDIT','argv'=>['/usr/bin/true'],'timeout_ms'=>1000],
             'vulnerable-fixture'=>['check_type'=>'SSH_AUDIT','argv'=>['/usr/bin/false'],'timeout_ms'=>1000],
+            'unmeasured-fixture'=>['check_type'=>'SSH_AUDIT','argv'=>['/bin/sh','-c','exit 2'],'timeout_ms'=>1000],
             'redaction-fixture'=>['check_type'=>'SSH_AUDIT','argv'=>['/bin/sh','-c','printf "token=%s\\n" "$PPID"; exit 1'],'timeout_ms'=>1000],
         ],
     ],

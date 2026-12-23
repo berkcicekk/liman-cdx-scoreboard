@@ -45,9 +45,9 @@ final class Scoreboard
     public function vulnerabilities(string $scope): array
     {
         return Database::query($this->pdo, 'SELECT v.id,v.team_id,v.name,v.check_type,v.command,v.points,v.status,v.last_checked_at,
-            latest.exit_code,latest.duration_ms,latest.output AS last_output
+            (latest.id IS NOT NULL AND latest.is_patched IS NULL) AS unmeasured,latest.exit_code,latest.duration_ms,latest.output AS last_output
             FROM ls_vulnerabilities v JOIN ls_teams t ON t.id=v.team_id
-            LEFT JOIN LATERAL (SELECT exit_code,duration_ms,output FROM ls_vulnerability_logs WHERE vulnerability_id=v.id ORDER BY checked_at DESC,id DESC LIMIT 1) latest ON true
+            LEFT JOIN LATERAL (SELECT id,is_patched,exit_code,duration_ms,output FROM ls_vulnerability_logs WHERE vulnerability_id=v.id ORDER BY checked_at DESC,id DESC LIMIT 1) latest ON true
             WHERE t.server_id=? ORDER BY v.team_id,v.name', [$scope]);
     }
 
@@ -125,7 +125,7 @@ spans AS MATERIALIZED (
  SELECT p.at,v.team_id,COALESCE(sum(v.points) FILTER (WHERE latest.is_patched),0) AS score
  FROM points p CROSS JOIN cfg JOIN ls_teams t ON t.server_id=cfg.scope
  JOIN ls_vulnerabilities v ON v.team_id=t.id AND v.created_at<=p.at
- LEFT JOIN LATERAL (SELECT is_patched FROM ls_vulnerability_logs WHERE vulnerability_id=v.id AND checked_at<=p.at ORDER BY checked_at DESC,id DESC LIMIT 1) latest ON true
+ LEFT JOIN LATERAL (SELECT is_patched FROM ls_vulnerability_logs WHERE vulnerability_id=v.id AND checked_at<=p.at AND is_patched IS NOT NULL ORDER BY checked_at DESC,id DESC LIMIT 1) latest ON true
  GROUP BY p.at,v.team_id
 )
 SELECT p.at,t.id AS team_id,round(COALESCE(sla.score,0),2) AS sla_score,

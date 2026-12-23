@@ -22,7 +22,7 @@ flowchart LR
 1. Liman, `views/functions.php` üzerinden Cenk fonksiyonlarını çalıştırır. Dashboard isteği güvenilir `server()->id` bağlamını kullanır; tarayıcıdan gelen sunucu veya kullanıcı kimliği kabul edilmez.
 2. Dashboard, PostgreSQL içindeki `ls_*` tablolarından tutarlı bir snapshot okur. Blade arayüzü servis/güvenlik matrisini, puan tablosunu, trendi ve son denetim kayıtlarını gösterir.
 3. Ayrı CLI worker, izinli CIDR kapsamındaki servisleri ölçer. Her sonuç append-only `ls_service_logs` tablosuna yazılır.
-4. Worker, yalnızca yönetici yapılandırmasındaki allowlist anahtarıyla eşleşen zafiyet komutlarını doğrudan argv olarak çalıştırır; shell kullanmaz. `SSH_AUDIT`, worker makinesindeki bir denetim wrapper’ını ifade eder; hedefe SSH ile bağlanması gerekiyorsa bu wrapper bağlantıyı kendisi yönetir. Exit code `0`, `Patched`; diğer sonuçlar `Vulnerable` kabul edilir.
+4. Worker, yalnızca yönetici yapılandırmasındaki allowlist anahtarıyla eşleşen zafiyet komutlarını doğrudan argv olarak çalıştırır; shell kullanmaz. `SSH_AUDIT`, worker makinesindeki bir denetim wrapper’ını ifade eder; hedefe SSH ile bağlanması gerekiyorsa bu wrapper bağlantıyı kendisi yönetir. Exit code `0` = `Patched`, `1` = `Vulnerable`; diğer kodlar ve zaman aşımı “Ölçülemedi”dir, son bilinen durum ve puan korunur.
 5. Zafiyet denetim zamanı, exit code, süre ve maskelenmiş çıktı `ls_vulnerability_logs` tablosuna eklenir. Durum değişirse isteğe bağlı HTTPS webhook gönderilir.
 
 ## Skor modeli

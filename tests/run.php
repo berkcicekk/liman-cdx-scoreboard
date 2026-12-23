@@ -105,6 +105,19 @@ $teamTrend=array_values(array_filter($currentTrend,fn($point)=>(int)$point['team
 near((float)$lastTrend['security_score'],10,'Patched vulnerability contributes to historical security score');
 near((float)$lastTrend['score'],(float)$lastTrend['sla_score']+(float)$lastTrend['inject_score']+(float)$lastTrend['security_score'],'Trend total includes security score');
 
+// Ölçülemeyen denetim son bilinen puanı korur, yeni puan yazmaz.
+$pdo->exec("UPDATE ls_vulnerabilities SET command='unmeasured-fixture',last_checked_at=NULL WHERE name IN ('Patched fixture','Open fixture')");
+check((new Worker($pdo,$config))->once()===2,'Unmeasured checks still run');
+$byName=array_column($board->vulnerabilities($scope),null,'name');
+check($byName['Patched fixture']['unmeasured']===true && $byName['Patched fixture']['status']==='Patched','Unmeasured check keeps earned status');
+check($byName['Open fixture']['unmeasured']===true && $byName['Open fixture']['status']==='Vulnerable','Unmeasured check never grants points');
+check($byName['Redaction fixture']['unmeasured']===false,'Measured check is not flagged');
+$frozen=$board->trend($scope,Database::query($pdo,'SELECT clock_timestamp() AS at')[0]['at']);
+near((float)end($frozen)['security_score'],10,'Trend keeps the last measured security score');
+$pdo->exec("UPDATE ls_vulnerabilities SET command='missing-from-allowlist',last_checked_at=NULL WHERE name='Patched fixture'");
+(new Worker($pdo,$config))->once();
+check(array_column($board->vulnerabilities($scope),null,'name')['Patched fixture']['status']==='Patched','Broken allowlist does not remove points');
+
 // Actual Liman helper contracts (can, user, server, request, respond) at entry points.
 $permissions=[];
 function can($name){ global $permissions; return in_array($name,$permissions,true); }
@@ -153,6 +166,11 @@ rejects(fn()=>$pdo->exec('DELETE FROM ls_injects'),'Inject history is append-onl
 $restrictedTeam=$board->createTeam($scope,['name'=>'Restricted role']);
 $board->createService($scope,['team_id'=>$restrictedTeam['id'],'name'=>'Ping','protocol'=>'PING','host'=>'127.0.0.1'],$config);
 check((new Worker($pdo,$config))->once()===1,'Worker works under restricted production grants');
+$pdo->exec('RESET ROLE');
+$pdo->exec('CREATE ROLE liman');
+$pdo->exec(file_get_contents('/app/database/grants_liman.sql'));
+$pdo->exec('SET ROLE liman');
+check(count($board->dashboard($scope)['vulnerabilities'])===3,'Dashboard works under the deploy.sh database profile');
 $pdo->exec('RESET ROLE');
 proc_terminate($fixtures);fclose($fixturePipes[1]);proc_close($fixtures);
 echo "\n$checks checks passed.\n";

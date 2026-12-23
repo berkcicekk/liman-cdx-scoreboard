@@ -1,6 +1,8 @@
 #!/bin/sh
-# BT-2: systemd timer betigi. Patched = dunyaya yazilabilir degil.
+# BT-2: systemd timer betigi. Kapali = dunyaya yazilabilir degil.
+# exit 0 = kapali, 1 = acik, 2 = OLCULEMEDI (hedef yok / okunamiyor).
 SCRIPT="${TIMER_SCRIPT:-/usr/local/bin/range-maintenance.sh}"
-[ -e "$SCRIPT" ] || exit 0
-find "$SCRIPT" -perm /0002 2>/dev/null | grep -q . && exit 1
+[ -e "$SCRIPT" ] || { echo "hedef yok"; exit 2; }
+FOUND="$(find -L "$SCRIPT" -maxdepth 0 -perm /0002)" || { echo "okunamadi"; exit 2; }
+[ -z "$FOUND" ] || exit 1
 exit 0

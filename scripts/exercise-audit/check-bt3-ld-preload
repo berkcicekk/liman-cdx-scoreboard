@@ -1,4 +1,8 @@
 #!/bin/sh
-# BT-3: sudoers env_keep LD_PRELOAD. Patched = koruma yok.
-grep -rqiE "env_keep.*LD_PRELOAD" /etc/sudoers /etc/sudoers.d 2>/dev/null && exit 1
+# BT-3: sudoers env_keep LD_PRELOAD. Kapali = ayar yok (yorum satiri sayilmaz).
+# exit 0 = kapali, 1 = acik, 2 = OLCULEMEDI (hedef yok / okunamiyor).
+MAIN="${SUDOERS_FILE:-/etc/sudoers}"; DIR="${SUDOERS_DIR:-/etc/sudoers.d}"
+[ -r "$MAIN" ] && [ -d "$DIR" ] && [ -r "$DIR" ] || { echo "sudoers okunamadi (root gerekir)"; exit 2; }
+RULES="$(find "$DIR" -type f -exec cat {} + && cat "$MAIN")" || { echo "sudoers okunamadi"; exit 2; }
+printf '%s\n' "$RULES" | sed 's/#.*//' | grep -qiE "env_keep.*LD_PRELOAD" && exit 1
 exit 0

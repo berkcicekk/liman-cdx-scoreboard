@@ -105,7 +105,7 @@ final class Worker
                 $definition = $checks[$scope][$row['command']] ?? null;
                 $result = is_array($definition) && ($definition['check_type'] ?? '') === $row['check_type']
                     ? $this->executeVulnerability($definition)
-                    : ['is_patched'=>false,'exit_code'=>127,'duration_ms'=>0.0,'output'=>'Allowlist denetimi bulunamadı veya denetim türü uyuşmuyor.'];
+                    : ['is_patched'=>null,'exit_code'=>127,'duration_ms'=>0.0,'output'=>'Allowlist denetimi bulunamadı veya denetim türü uyuşmuyor.'];
                 $event = $this->recordVulnerability($row, $result);
                 if ($event !== null) { Notifier::vulnerabilityTransition($this->config, $event); }
                 $count++;
@@ -119,10 +119,10 @@ final class Worker
         $argv = $definition['argv'] ?? null;
         $timeout = (int) ($definition['timeout_ms'] ?? 3000);
         if (!is_array($argv) || !$argv || $timeout < 100 || $timeout > 5000 || array_filter($argv, static fn($v) => !is_string($v) || $v === '')) {
-            return ['is_patched'=>false,'exit_code'=>126,'duration_ms'=>0.0,'output'=>'Geçersiz allowlist denetim tanımı.'];
+            return ['is_patched'=>null,'exit_code'=>126,'duration_ms'=>0.0,'output'=>'Geçersiz allowlist denetim tanımı.'];
         }
         $process = proc_open(array_values($argv), [0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['pipe','w']], $pipes);
-        if (!is_resource($process)) { return ['is_patched'=>false,'exit_code'=>126,'duration_ms'=>0.0,'output'=>'Denetim süreci başlatılamadı.']; }
+        if (!is_resource($process)) { return ['is_patched'=>null,'exit_code'=>126,'duration_ms'=>0.0,'output'=>'Denetim süreci başlatılamadı.']; }
         stream_set_blocking($pipes[1], false); stream_set_blocking($pipes[2], false);
         $started = hrtime(true); $exit = 1; $timedOut = false; $output = '';
         do {
@@ -140,7 +140,10 @@ final class Worker
         $duration = round((hrtime(true)-$started)/1e6, 3);
         if ($timedOut) { $exit = null; $output = $this->appendEvidence($output, 'Denetim zaman aşımına uğradı.'); }
         elseif ($exit < 0) { $exit = $closed; }
-        return ['is_patched'=>$exit === 0,'exit_code'=>$exit,'duration_ms'=>$duration,'output'=>$this->redactEvidence($output)];
+        // 0 = kapalı, 1 = açık. Diğer her kod ve zaman aşımı "ölçülemedi"dir:
+        // hedefe ulaşamayan bir denetim takıma ne puan kazandırır ne kaybettirir.
+        $patched = $exit === 0 ? true : ($exit === 1 ? false : null);
+        return ['is_patched'=>$patched,'exit_code'=>$exit,'duration_ms'=>$duration,'output'=>$this->redactEvidence($output)];
     }
 
     private function recordVulnerability(array $check, array $result): ?array
@@ -150,9 +153,10 @@ final class Worker
             $owned = Database::query($this->pdo, 'SELECT id,status FROM ls_vulnerabilities WHERE id=? AND lease_token=? AND lease_until>clock_timestamp() FOR UPDATE', [$check['id'],$check['lease_token']]);
             $event = null;
             if ($owned) {
-                $status = $result['is_patched'] ? 'Patched' : 'Vulnerable';
+                // Ölçülemediyse (null) son bilinen durum ve puanı korunur.
+                $status = $result['is_patched'] === null ? $owned[0]['status'] : ($result['is_patched'] ? 'Patched' : 'Vulnerable');
                 $checkedAt = Database::query($this->pdo, 'SELECT clock_timestamp() AS at')[0]['at'];
-                Database::query($this->pdo, 'INSERT INTO ls_vulnerability_logs(vulnerability_id,is_patched,exit_code,duration_ms,output) VALUES (?,?,?,?,?)', [$check['id'],$result['is_patched'] ? 'true' : 'false',$result['exit_code'],round((float)$result['duration_ms'],3),$result['output']]);
+                Database::query($this->pdo, 'INSERT INTO ls_vulnerability_logs(vulnerability_id,is_patched,exit_code,duration_ms,output) VALUES (?,?,?,?,?)', [$check['id'],$result['is_patched'] === null ? null : ($result['is_patched'] ? 'true' : 'false'),$result['exit_code'],round((float)$result['duration_ms'],3),$result['output']]);
                 Database::query($this->pdo, "UPDATE ls_vulnerabilities SET status=?,last_checked_at=?,lease_token=NULL,lease_until=NULL WHERE id=?", [$status,$checkedAt,$check['id']]);
                 if ($owned[0]['status'] !== $status) { $event = ['server_id'=>$check['server_id'],'team_id'=>(int)$check['team_id'],'name'=>$check['name'],'previous_status'=>$owned[0]['status'],'status'=>$status,'exit_code'=>$result['exit_code'],'duration_ms'=>$result['duration_ms'],'checked_at'=>$checkedAt]; }
             }

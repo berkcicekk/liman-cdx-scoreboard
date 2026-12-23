@@ -1,7 +1,16 @@
 #!/bin/sh
-# BT-2: sudoers find NOPASSWD. Patched = kural yok.
+# BT-2: sudoers find NOPASSWD. Kapali = kural yok (yorum satiri sayilmaz).
+# exit 0 = kapali, 1 = acik, 2 = OLCULEMEDI (hedef yok / okunamiyor).
 U="${SUDO_USER_CHECK:-stajyer}"
-grep -rniE "NOPASSWD" /etc/sudoers /etc/sudoers.d 2>/dev/null \
-  | grep -iE "(^|[: ])$U\b|ALL" | grep -qi "find" && exit 1
-sudo -l -U "$U" 2>/dev/null | grep -qiE "NOPASSWD.*find" && exit 1
+MAIN="${SUDOERS_FILE:-/etc/sudoers}"; DIR="${SUDOERS_DIR:-/etc/sudoers.d}"
+[ -r "$MAIN" ] && [ -d "$DIR" ] && [ -r "$DIR" ] || { echo "sudoers okunamadi (root gerekir)"; exit 2; }
+RULES="$(find "$DIR" -type f -exec cat {} + && cat "$MAIN")" || { echo "sudoers okunamadi"; exit 2; }
+printf '%s\n' "$RULES" | sed 's/#.*//' | grep -iE "NOPASSWD.*find" \
+  | grep -qE "^[[:space:]]*($U|ALL)[[:space:]]" && exit 1
+# Takma ad (Cmnd_Alias) ve grup kurallarini sudo'nun kendisi cozer.
+if [ -z "${SUDOERS_FILE:-}" ]; then
+  id "$U" >/dev/null 2>&1 || { echo "kullanici yok: $U"; exit 2; }
+  LIST="$(sudo -n -l -U "$U" 2>/dev/null)" || { echo "sudo -l calismadi"; exit 2; }
+  printf '%s\n' "$LIST" | grep -qiE "NOPASSWD.*find" && exit 1
+fi
 exit 0

@@ -5,7 +5,7 @@
 // Ag-yuzeyli foothold'lar (anonim FTP, Tomcat yonetici paneli) Red Range'in
 // port/beacon vektoruyle olculur; bu dosya YEREL YETKI YUKSELTME zafiyetlerini
 // Cenk'in zafiyet worker'iyla olcer. argv dogrudan calistirilir, SHELL ACILMAZ.
-// Exit code 0 => zafiyet KAPANDI (Patched). Baska her kod/timeout => Vulnerable.
+// Exit code 0 => zafiyet KAPANDI (Patched). 1 => Vulnerable. Baska kod/timeout => olculemedi.
 //
 // Wrapper betiklerini ops yazar; her anahtarin yaninda wrapper'in dogrulamasi
 // gereken "Patched kosulu" yorum olarak verilmistir. Wrapper SSH gerekiyorsa

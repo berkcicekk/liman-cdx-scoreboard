@@ -1,6 +1,8 @@
 #!/bin/sh
-# BT-1: cron Ansible task dosyasi. Patched = dusuk-yetkili kullaniciya yazilamaz.
+# BT-1: cron Ansible task dosyasi. Kapali = grup/dunya yazamaz.
+# exit 0 = kapali, 1 = acik, 2 = OLCULEMEDI (hedef yok / okunamiyor).
 TASK="${ANSIBLE_TASK:-/opt/automation/tasks/main.yml}"
-[ -e "$TASK" ] || exit 0
-find "$TASK" -perm /0022 2>/dev/null | grep -q . && exit 1   # grup/dunya yazilabilir
+[ -e "$TASK" ] || { echo "hedef yok"; exit 2; }
+FOUND="$(find -L "$TASK" -maxdepth 0 -perm /0022)" || { echo "okunamadi"; exit 2; }
+[ -z "$FOUND" ] || exit 1
 exit 0

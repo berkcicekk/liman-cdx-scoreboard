@@ -1,6 +1,7 @@
 #!/bin/sh
-# BT-3: SOC log analiz betigi. Patched = eval ile islenmiyor.
+# BT-3: SOC log analiz betigi. Kapali = eval yok (yorum satiri sayilmaz).
+# exit 0 = kapali, 1 = acik, 2 = OLCULEMEDI (hedef yok / okunamiyor).
 SOC="${SOC_SCRIPT:-/usr/local/bin/soc-authlog.sh}"
-[ -e "$SOC" ] || exit 0
-grep -qE "(^|[^a-zA-Z_])eval([^a-zA-Z_]|$)" "$SOC" 2>/dev/null && exit 1
+[ -r "$SOC" ] || { echo "hedef yok ya da okunamiyor"; exit 2; }
+sed 's/^[[:space:]]*#.*//' "$SOC" | grep -qE "(^|[^a-zA-Z_])eval([^a-zA-Z_]|$)" && exit 1
 exit 0
