@@ -135,7 +135,7 @@ docker compose -f docker-compose.local.yml exec liman tail -n 100 /var/lib/locke
 ],
 ```
 
-Denetim komutu `0` ile biterse kayıt `Patched` olur ve `points` takımın güncel güvenlik skoruna eklenir. Başka bir çıkış kodu, timeout veya allowlist eşleşmemesi kaydı `Vulnerable` yapar ve puan eklenmez. Puanlar anlık uyumluluk puanıdır; aynı denetim her çalıştığında tekrar tekrar puan yazılmaz.
+Denetim komutu `0` ile biterse kayıt `Patched` olur ve `points` takımın güncel güvenlik skoruna eklenir. `1` ile biterse `Vulnerable` olur. Başka bir çıkış kodu, timeout veya allowlist eşleşmemesi “Ölçülemedi” sayılır: son bilinen durum ve puan korunur, panelde sarı görünür ve White Team incelemelidir. Puanlar anlık uyumluluk puanıdır; aynı denetim her çalıştığında tekrar tekrar puan yazılmaz.
 
 Yeni bir kayıt eklemek için örnek SQL:
 
@@ -165,7 +165,7 @@ docker compose -f docker-compose.local.yml exec postgres psql -U liman -d liman 
   -c "SELECT s.name,l.is_up FROM ls_services s JOIN LATERAL (SELECT is_up FROM ls_service_logs WHERE service_id=s.id ORDER BY checked_at DESC LIMIT 1) l ON true;"
 ```
 
-Tarayıcıda Cenk Scoreboard sayfasında HTTP ve SSH hücreleri yeşil, `DirtyPipe Kernel Patch` uyumluluk hücresi yeşil **Kapatıldı** görünmelidir. `mock-target` durdurulduğunda servisler ve örnek denetim kırmızıya dönmelidir:
+Tarayıcıda Cenk Scoreboard sayfasında HTTP ve SSH hücreleri yeşil, `DirtyPipe Kernel Patch` uyumluluk hücresi yeşil **Kapatıldı** görünmelidir. `mock-target` durdurulduğunda servisler kırmızıya, örnek denetim sarı **Ölçülemedi** durumuna dönmelidir:
 
 ```bash
 docker compose -f docker-compose.local.yml stop mock-target
@@ -178,7 +178,7 @@ docker compose -f docker-compose.local.yml start mock-target
 |---|---|
 | Liman açılmıyor | `docker compose -f docker-compose.local.yml logs --tail=100 liman` çıktısını inceleyin; 8000 portunu kullanan süreci kapatın. |
 | Worker başlamıyor | `worker.log` dosyasını inceleyin; PostgreSQL grant ve `/etc/liman/locked-shields.php` izinlerini doğrulayın. |
-| Denetim hep Açık | Tablo `command` anahtarının allowlist ile aynı olduğunu, `argv` dosyasının çalıştırılabilir olduğunu ve komutun `0` döndüğünü doğrulayın. |
+| Denetim hep Ölçülemedi | Tablo `command` anahtarının allowlist ile aynı olduğunu, `argv` dosyasının çalıştırılabilir olduğunu ve komutun `0` ya da `1` döndüğünü doğrulayın. |
 | Aynı denetim iki kez çalışıyor | PID dosyası ve `flock` durumu için `worker.sh status` çalıştırın; ikinci worker başlatmayın. |
 | UI eski görünümde | `./local_run.sh` çalıştırın; betik Liman konteynerini yeniden başlatır ve mount edilen kaynakları uygular. |
 

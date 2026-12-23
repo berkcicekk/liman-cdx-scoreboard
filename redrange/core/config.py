@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 
 from core.engine import Engine, Job
-from core.events import EventSink
+from core.events import EventSink, read_events
 from core.models import Target
 from core.sessions import PortInUseError, SessionManager
 from core.vectors import BeaconVector, PortVector
@@ -16,6 +16,7 @@ DEFAULT_CONFIG = {
     "listen_port": 9000,
     "tick_seconds": 3,
     "session_timeout": 20,
+    "confirm_seconds": 30,
     "events_path": "events.jsonl",
     "targets": [],
 }
@@ -71,10 +72,16 @@ def build_context(path: str = "config.json") -> AppContext:
             host=t["host"],
             vuln_port=int(t["vuln_port"]),
             decoy_port=int(t["decoy_port"]),
+            liveness_port=int(t.get("liveness_port", 22)),
         )
         # Her makine icin IKI vektor: biri nmap'le bulunur, biri log/netstat ile.
         jobs.append(Job(target, PortVector(f"port-{target.machine_id}")))
         jobs.append(Job(target, BeaconVector(sessions, f"beacon-{target.machine_id}")))
 
-    engine = Engine(jobs, sink, tick_seconds=float(cfg["tick_seconds"]))
+    engine = Engine(jobs, sink, tick_seconds=float(cfg["tick_seconds"]),
+                    confirm_seconds=float(cfg["confirm_seconds"]))
+    restored = engine.restore(read_events(cfg["events_path"]))
+    if restored:
+        print(f"[range] {restored} vektorun durumu {cfg['events_path']} akisindan "
+              "geri yuklendi. YENI tatbikat icin events_path'i degistirin.")
     return AppContext(cfg, sessions, sink, engine)

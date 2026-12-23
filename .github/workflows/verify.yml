@@ -23,6 +23,15 @@ jobs:
         run: npm ci
       - name: Check dashboard JavaScript
         run: npm run check
+      - name: Run Red Range and audit script tests
+        run: |
+          sudo sh tests/exercise-audit.sh
+          cd redrange
+          python3 test_scoring_integrity.py
+          python3 test_bridge.py
+          python3 test_sessions_auth.py
+          python3 selftest.py
+          python3 integration_test.py
       - name: Build extension package
         shell: pwsh
         run: ./scripts/build.ps1

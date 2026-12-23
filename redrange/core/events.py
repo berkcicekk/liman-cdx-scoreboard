@@ -24,8 +24,14 @@ class EventSink:
     def emit(self, event: Event) -> None:
         line = json.dumps(event.to_dict(), ensure_ascii=False)
         with self._lock:
-            with open(self.path, "a", encoding="utf-8") as f:
-                f.write(line + "\n")
+            with open(self.path, "ab+") as f:
+                # Onceki surec yazarken coktuyse yarim satir kalir; yeni olay
+                # ona yapisip ikisi birden kaybolmasin.
+                if f.seek(0, os.SEEK_END) > 0:
+                    f.seek(-1, os.SEEK_END)
+                    if f.read(1) != b"\n":
+                        line = "\n" + line
+                f.write((line + "\n").encode("utf-8"))
                 f.flush()
 
 
@@ -48,29 +54,34 @@ def read_events(path: str = "events.jsonl", limit: int | None = None) -> list[di
     return rows
 
 
-def tail_events(path: str, offset: int) -> tuple[list[dict], int]:
-    """`offset` baytindan sonrasini okur. GUI'nin canli takibi icin.
+def read_from(path: str, offset: int) -> tuple[list[tuple[dict, int]], int]:
+    """`offset` baytindan sonraki TAMAMLANMIS satirlari okur.
 
-    Doner: (yeni event listesi, yeni offset)
+    Doner: ([(event, o satirin bittigi offset)], yeni offset). Tuketici, isledigi
+    son olaya kadar ilerleyebilsin diye offset olay basina verilir. Sonu gelmemis
+    satir tuketilmez; sonraki okumada tamamlanmis haliyle gelir.
     """
     if not os.path.exists(path):
         return [], offset
-    size = os.path.getsize(path)
-    if size < offset:      # dosya silinmis/donmus -> bastan
+    if os.path.getsize(path) < offset:   # dosya silinmis/donmus -> bastan
         offset = 0
-    if size == offset:
-        return [], offset
-    rows: list[dict] = []
-    with open(path, encoding="utf-8") as f:
+    rows: list[tuple[dict, int]] = []
+    with open(path, "rb") as f:
         f.seek(offset)
-        chunk = f.read()
-        new_offset = offset + len(chunk.encode("utf-8"))
-        for line in chunk.splitlines():
-            line = line.strip()
-            if not line:
-                continue
+        for raw in f:
+            if not raw.endswith(b"\n"):
+                break
+            offset += len(raw)
             try:
-                rows.append(json.loads(line))
-            except json.JSONDecodeError:
+                row = json.loads(raw)
+            except ValueError:           # bozuk JSON ya da bozuk UTF-8
                 continue
-    return rows, new_offset
+            if isinstance(row, dict):
+                rows.append((row, offset))
+    return rows, offset
+
+
+def tail_events(path: str, offset: int) -> tuple[list[dict], int]:
+    """read_from'un sade hali. GUI'nin canli takibi icin."""
+    rows, offset = read_from(path, offset)
+    return [row for row, _ in rows], offset

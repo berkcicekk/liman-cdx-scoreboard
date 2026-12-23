@@ -1,7 +1,10 @@
 #!/bin/sh
-# BT-1: python3 cap_setuid. Patched (exit 0) = yetenek kaldirilmis.
-PY="${TARGET_PYTHON:-/usr/bin/python3}"
-case "$(getcap "$PY" 2>/dev/null)" in
-  *cap_setuid*) exit 1 ;;   # hala acik
-  *) exit 0 ;;
+# BT-1: python3 cap_setuid. Kapali = yetenek kaldirilmis.
+# exit 0 = kapali, 1 = acik, 2 = OLCULEMEDI (hedef yok / okunamiyor).
+PY="$(readlink -f "${TARGET_PYTHON:-/usr/bin/python3}")"   # getcap symlink izlemez
+[ -f "$PY" ] || { echo "hedef yok"; exit 2; }
+CAPS="$(getcap "$PY")" || { echo "getcap calismadi"; exit 2; }
+case "$CAPS" in
+  *cap_setuid*) exit 1 ;;
 esac
+exit 0

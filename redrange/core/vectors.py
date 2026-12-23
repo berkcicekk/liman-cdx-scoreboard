@@ -19,7 +19,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 
 from core.models import Target, VectorType
-from core.probes import tcp_probe
+from core.probes import host_reachable, tcp_probe
 from core.sessions import SessionManager
 
 
@@ -38,6 +38,11 @@ class AttackVector(ABC):
     @abstractmethod
     def is_foothold_alive(self, target: Target) -> bool:
         """Foothold su an canli mi?"""
+
+    def host_reachable(self, target: Target) -> bool:
+        """Makine ayakta mi? Degilse 'kapali port' duzeltme SAYILMAZ."""
+        return host_reachable(target.host, (target.liveness_port,
+                                            target.decoy_port, target.vuln_port))
 
     def detail_for(self, target: Target) -> str:
         """Olaya eklenecek koken bilgisi (nereden/nasil). Zorunlu degil."""
@@ -107,6 +112,10 @@ class ScriptedVector(AttackVector):
         self.id = vector_id
         self.can_exploit = True
         self.foothold_alive = True
+        self.reachable = True
+
+    def host_reachable(self, target: Target) -> bool:
+        return self.reachable
 
     def attempt_exploit(self, target: Target) -> bool:
         return self.can_exploit

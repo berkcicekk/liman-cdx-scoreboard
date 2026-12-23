@@ -16,6 +16,10 @@ return [
     'scopes' => ['REPLACE_LIMAN_SERVER_UUID' => ['192.0.2.0/24']],
     'parallel_probes' => 8,
     'credentials' => [],
+    // Biçim: locked-shields.example.php. Boşsa zafiyet denetimi çalışmaz.
+    'vulnerability_interval_seconds' => 10,
+    'vulnerability_checks' => [],
+    'notifications' => [],
     'api' => [
         'base_url' => 'https://liman.example.test',
         'engine_path' => '/engine/',

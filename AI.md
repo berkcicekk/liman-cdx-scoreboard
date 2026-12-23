@@ -89,7 +89,7 @@ Tatbikat makinelerindeki zafiyetler iki gruba ayrılır; her grubu **farklı** s
   göndermez** — bu, motorun değişmezidir ve **bozulmamalıdır**.
 - **Yerel yetki yükseltme** (capability, sudo/sudoers, systemd timer, LD_PRELOAD, SUID,
   IaC/otomasyon zehirlenmesi; ağdan görünmez) → **Cenk'in `SSH_AUDIT`/`REMOTE_EXPLOIT`
-  zafiyet kontrolü.** Allowlist'ten `argv` çalıştırılır (shell yok), `exit 0 = Patched`.
+  zafiyet kontrolü.** Allowlist'ten `argv` çalıştırılır (shell yok), `0 = Patched`, `1 = Vulnerable`, diğerleri = ölçülemedi (puan donar).
 
 > **Yapma:** Red Range'e audit/komut-çalıştırma eklemeyin — bu iş Cenk'in zafiyet
 > worker'ının. Örnek allowlist: `config/locked-shields.exercise.example.php`.

@@ -40,9 +40,12 @@ pozitif yazılır; köprü `penalty` için otomatik negatife çevirir.
   hem `remediated` puanını alır — Cenk inject defterinin "her olgu bir kayıt,
   her geri alma bir telafi kaydı" mantığıyla birebir.
 - **Regression yalnızca kalıcıyı geri alır**; geçici puan tarihsel gerçek olarak kalır.
-- **Tekrarlayan UP→DOWN→UP döngüleri** her seferinde yeni `event_id` = yeni inject
-  üretir. İstismara açık görünürse `points` değerlerini düşürün; ileride "yalnızca
-  ilk düşüşü puanla" kuralı eklenebilir (şimdilik tüm geçişler puanlanır).
+- **Geçici puan vektör başına bir kez.** `foothold_down` için `request_id`, sunucu +
+  `exercise_id` + makine + vektörden sabit üretilir; servisi aç-kapa yapmak yeni puan getirmez.
+- **Veritabanı yoksa bekler.** Offset yalnızca işlenen olayın sonuna ilerler.
+- **Reddedilen kayıt kaybolmaz.** Haritada olmayan makine veya kısıt ihlali
+  `<events_path>.bridge_failed` dosyasına yazılır. Haritayı düzeltip köprüyü durdurun, sonra
+  `./setup_bridge.sh --replay-failed` çalıştırın.
 
 ## Kurulum
 
@@ -62,6 +65,7 @@ Red Range kimliklerini Cenk kimliklerine bağlayın:
 ```json
 {
   "server_id": "<liman-sunucu-uuid>",
+  "exercise_id": "tatbikat-1",
   "actor_uuid": "<köprüye ayrılmış sabit UUID>",
   "teams": { "BT-1": 42, "BT-2": 43 },
   "points": { "foothold_down": 5, "remediated": 25, "regression": 25 },
@@ -73,7 +77,7 @@ Red Range kimliklerini Cenk kimliklerine bağlayın:
 ```
 
 > `machine_id` → `team_id` eşlemesi **birebir** olmalı. `teams`'te olmayan bir
-> makineden gelen olay atlanır (köprü çökmez). DB parolasını dosyaya yazmayın;
+> makineden gelen olay `.bridge_failed` dosyasına ayrılır (köprü çökmez). DB parolasını dosyaya yazmayın;
 > `password_env` ile ortam değişkeninden okunur.
 
 ### 3. Bağımlılık ve çalıştırma

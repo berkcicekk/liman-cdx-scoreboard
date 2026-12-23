@@ -2,6 +2,7 @@
   "_NOT": "demo.py akisi icin esleme. team_id'leri kendi test Cenk veritabanindaki gercek ls_teams.id ile degistirin.",
 
   "server_id": "00000000-0000-0000-0000-0000000000de",
+  "exercise_id": "tatbikat-1",
   "actor_uuid": "00000000-0000-0000-0000-0000000b1d6e",
 
   "teams": {

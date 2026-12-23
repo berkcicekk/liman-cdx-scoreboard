@@ -38,6 +38,7 @@ JWT dosyası yalnızca token metnini içermeli. Gizli bilgileri komut satırına
 | `database` | Liman ana PostgreSQL DSN'si; kullanıcı `liman`, çalışma parolası |
 | `admin_database` | **Aynı DSN**, migration/GRANT uygulayabilen yönetici hesabı |
 | `scopes` | Gerçek Liman sunucu UUID'si → izin verilen tatbikat CIDR ağları |
+| `vulnerability_checks`, `notifications` | Zafiyet denetim allowlist'i ve webhook'lar; boşsa denetim çalışmaz |
 | `api.base_url` | Güvenilen sertifikalı Liman HTTPS adresi |
 | `api.token_file` | Yönetici JWT dosyası |
 | `api.ca_file` | Gerekiyorsa özel CA dosyası; TLS doğrulaması kapatılmaz |
@@ -61,7 +62,7 @@ Betik sırasıyla:
 2. ZIP içeriğini yol geçişi/symlink/tekrarlanan dosya açısından denetler; staging dizinine açar, PHP dosyalarını lint eder.
 3. Liman'ın yerleşik `GET /api/settings/extensions`, `POST /api/settings/extensions/upload` ve `POST /api/extensions/assign` uçlarını kullanır. Aynı sürüm kaydı/ataması varsa yeniden oluşturmaz.
 4. `database/migrations.sql` dosyasını ana PostgreSQL'de çalıştırır. PostgreSQL `liman` rolü yoksa verilen parola ile oluşturur; mevcut rolün parolasını değiştirmez.
-5. Dört tablo ve dört identity sequence için `database/grants_liman.sql` üzerinden **ALL PRIVILEGES** verir ve her yetkiyi doğrular. Başka Core tablolarına GRANT eklenmez.
+5. Altı tablo ve altı identity sequence için `database/grants_liman.sql` üzerinden **ALL PRIVILEGES** verir ve her yetkiyi doğrular. Başka Core tablolarına GRANT eklenmez.
 6. Dosyaları `/liman/server/storage/extensions/cenk` dizinine yerleştirir. İncelenen Liman sürümünün gerçek eklenti yolu `/liman/extensions/cenk` olduğu için buradan yeni dizine symlink kurar.
 7. Yalnızca runtime ayarlarını `/etc/liman/locked-shields.php` dosyasına yazar. Yönetici DB parolası ve JWT bu dosyaya kopyalanmaz. Liman sandbox UUID hesabının okuma/geçiş ACL'lerini ayarlar.
 8. `/etc/systemd/system/lockedshields-probe.service` dosyasını kurar, daemon-reload ve enable/start uygular, servisin aktif kaldığını kontrol eder.

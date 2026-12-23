@@ -14,10 +14,13 @@
 | `bt3-soc-eval-injection` | `check-bt3-soc-eval` | SOC betiği `eval` içermiyor |
 
 ## Sözleşme
-- **`exit 0` = zafiyet KAPANDI (Patched).** Sıfır dışı/timeout = `Vulnerable`.
+- **`exit 0` = KAPANDI (Patched), `exit 1` = AÇIK (Vulnerable).** Diğer kodlar ve timeout =
+  ölçülemedi: son bilinen puan korunur. Hedef dosya yoksa betikler `2` döner; dosyayı silmek
+  geçerli bir çözümse White Team elle puan verir.
+- sudoers denetimleri root ister. Doğrulama: `sudo sh tests/exercise-audit.sh`
 - Cenk worker bunları allowlist'ten **argv** olarak, shell açmadan çalıştırır.
 - Yol/kullanıcı varsayılanları ortam değişkeniyle ayarlanır: `TARGET_PYTHON`,
-  `ANSIBLE_TASK`, `SUDO_USER_CHECK`, `TIMER_SCRIPT`, `SOC_SCRIPT`. Kendi makinelerinize
+  `TARGET_NANO`, `ANSIBLE_TASK`, `SUDO_USER_CHECK`, `TIMER_SCRIPT`, `SOC_SCRIPT`. Kendi makinelerinize
   göre bu yolları güncelleyin — bunlar şablondur, olduğu gibi üretime koymayın.
 
 ## Kurulum

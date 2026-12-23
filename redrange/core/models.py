@@ -30,6 +30,8 @@ class EventType(str, Enum):
     REMEDIATED = "remediated"                      # KALICI puan sinyali
     REGRESSION = "regression"                      # duzeltme geri alindi
     PROBE_ERROR = "probe_error"                    # olcum yapilamadi (ag hatasi)
+    HOST_UNREACHABLE = "host_unreachable"          # makine cevap vermiyor, puan donduruldu
+    HOST_REACHABLE = "host_reachable"              # makine geri geldi, olcum suruyor
 
 
 @dataclass(frozen=True)
@@ -40,6 +42,7 @@ class Target:
     host: str
     vuln_port: int    # kapatilmasi gereken "acik" servis  -> KALICI puan burada
     decoy_port: int   # hedefte dinleyen foothold portu     -> GECICI puan burada
+    liveness_port: int = 22  # "makine ayakta mi" icin yoklanir; kontrolcuye acik kalmali
 
 
 @dataclass

@@ -59,7 +59,7 @@ try {
         $admin->exec(file_get_contents($argv[3].'/database/migrations.sql'));
         $admin->exec(file_get_contents($argv[3].'/database/grants_liman.sql'));
         $runtime=Database::connect($c);
-        foreach(['ls_teams','ls_services','ls_service_logs','ls_injects'] as $table){
+        foreach(['ls_teams','ls_services','ls_service_logs','ls_injects','ls_vulnerabilities','ls_vulnerability_logs'] as $table){
             // Check each privilege separately; PostgreSQL comma lists mean ANY, not ALL.
             foreach(['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] as $priv){
                 if(!Database::query($runtime,'SELECT has_table_privilege(current_user, ?, ?) AS ok',['public.'.$table,$priv])[0]['ok'])throw new RuntimeException('Missing table grant.');
@@ -70,7 +70,7 @@ try {
         }
         echo "Migration and full liman grants verified.\n";
     }elseif($mode==='runtime'){
-        $runtime=array_intersect_key($c,array_flip(['database','scopes','parallel_probes','credentials']));
+        $runtime=array_intersect_key($c,array_flip(['database','scopes','parallel_probes','credentials','vulnerability_interval_seconds','vulnerability_checks','notifications']));
         $target=$argv[3];
         if(file_put_contents($target,"<?php\nreturn ".var_export($runtime,true).";\n")===false)throw new RuntimeException('Cannot write runtime config.');
         chmod($target,0640);

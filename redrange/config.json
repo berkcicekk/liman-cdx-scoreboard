@@ -3,9 +3,12 @@
   "listen_port": 9000,
   "tick_seconds": 3,
   "session_timeout": 20,
+  "confirm_seconds": 30,
   "events_path": "events.jsonl",
 
   "_NOT": "host alanlarini GERCEK Pardus IP'leri ile degistir! Aksi halde her sey BEKLIYOR kalir.",
+  "_NOT_CONFIRM": "confirm_seconds: puan yazilmadan once portun kesintisiz kapali gorulmesi gereken sure. liveness_port (varsayilan 22) kontrolcuye acik kalmali; hicbir port cevap vermezse makine kapali sayilir ve puan dondurulur.",
+  "_NOT_EVENTS": "Her tatbikat icin YENI bir events_path verin; motor durumunu bu dosyadan geri yukler.",
   "_NOT_TOKEN": "beacon_token: her makine icin UZUN/RASTGELE bir deger verin ve ayni degeri setup scriptine (sudo setup_BT-1.sh <IP> <TOKEN>) yazin. Bos birakilirsa kimlik dogrulamasi KAPALI olur ve bir takim digerinin beacon'ini taklit edebilir. Ortak/izole yarismada DOLDURUN.",
 
   "targets": [
